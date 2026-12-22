@@ -1,6 +1,6 @@
 # mr-do-player
 
-[![Build Images](https://github.com/riemerk/mr-do-snapserver/actions/workflows/actions.yml/badge.svg?branch=master)](https://github.com/riemerk/mr-do-snapserver/actions/workflows/actions.yml)
+[![CI](https://github.com/ElTabaco/mr-do-player/actions/workflows/docker-image-master.yml/badge.svg)](https://github.com/ElTabaco/mr-do-player/actions/workflows/docker-image-master.yml)
 
 
 Run a [Snapcast](https://github.com/snapcast/snapcast) server as a Docker container.
@@ -46,8 +46,19 @@ unique tag; reusing a tag leaves the node on its cached image. `build.sh`, `push
 ### Build manual:
 
 ```console
-docker build -t riemer/mr-do-snapserver --build-arg ARCH=arm64 .
+docker build -t example/mr-do-snapserver --platform linux/arm64 --build-arg SNAPCAST_VERSION=develop --build-arg SNAPWEB_VERSION=v0.9.3 .
 ```
+
+### Script and CI variables
+
+| Variable | Used by | Default | Description |
+|---|---|---|---|
+| `SNAPCAST_VERSION` | `build.sh` | `develop` | passed on as build arg |
+| `SNAPWEB_VERSION` | `build.sh` | `v0.9.3` | passed on as build arg |
+| `DOCKER_USERNAME`, `DOCKER_PASSWORD` | `push.sh` | – (optional) | Docker Hub login; without them `push.sh` uses an earlier `docker login` |
+| `DOCKER_USERNAME`, `DOCKER_PASSWORD` | CI workflow | – (required) | GitHub Actions secrets; `DOCKER_USERNAME` is also the namespace of the pushed image |
+
+Base image: `alpine:latest` (all stages). Platforms built by CI: `linux/amd64`, `linux/arm64`.
 
 ## Configuration:
 * See docker compose file
@@ -57,8 +68,15 @@ docker build -t riemer/mr-do-snapserver --build-arg ARCH=arm64 .
 | Ports | `1704/tcp` stream, `1705/tcp` control (JSON-RPC), `1780/tcp` HTTP + snapweb UI |
 | Config file | `/etc/snapserver.conf` (example: `etc/snapserver.conf`) |
 | Persistent state | `$HOME/.config/snapserver/server.json` (Kubernetes: `HOME=/home/snapserver`, NFS subPath `snapserver`) |
+| Volumes (`docker-compose.yml`) | `./etc/snapserver.conf` → `/etc/snapserver.conf`, `./config/snapserver/` → `/root/.config/snapserver/`; for the FIFO streams also `./tmp/music/` → `/tmp/music` (commented out) |
+| Network (`docker-compose.yml`) | `network_mode: host` |
+| User | image and compose: root (`0:0`, no `USER` in the Dockerfile); Kubernetes: `1000:1000` |
 | snapweb | `/usr/share/snapserver/snapweb` (`[http] doc_root`) |
-| `DEVICE_NAME` env | `mr-do-snapserver` |
+| snapcast commit | `/usr/share/snapserver/snapcast-commit` |
+| `DEVICE_NAME` env | `mr-do-snapserver` (compose: `Snapserver`); informational, snapserver does not read it |
+| `PUID` / `PGID` env | compose: `1000` / `1000`; not used by the image |
+| `TZ` env | compose: `Europe/Berlin` |
+| Audio format (`etc/snapserver.conf`) | `sampleformat = 48000:16:2`; snapserver defaults for `codec` (`flac`) and `buffer` (`1000` ms). Kubernetes uses 44.1 kHz, see [mr-do-player](../mr-do-player/README.md) |
 | Spotify | `pipe:///tmp/music/spotifyfifo?name=mrSpot&sampleformat=48000:16:2&mode=read&idle_threshold=2000` (written by mr-do-soloist) |
 
 ## Run:
