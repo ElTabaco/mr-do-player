@@ -22,7 +22,7 @@ listeners can then connect with any Spotify account (Free or Premium).
 2. Open https://developer.spotify.com/dashboard/soloist ("Spotify Soloist API Key").
 3. Accept the terms if asked, then generate the API key and copy it. Never commit it.
 4. Store it:
-   - Kubernetes (on mr0, input is hidden and not stored in the shell history):
+   - Kubernetes (on a machine with `kubectl` access to the cluster; input is hidden and not stored in the shell history):
      ```console
      read -rsp "Soloist API key: " K; echo; kubectl -n mr-do-player create secret generic mr-do-soloist --from-literal=SOLOIST_API_KEY="$K"; unset K
      ```
@@ -178,7 +178,7 @@ Fetch image (`fetch-soloist.sh`):
 
 | Path | Container | Type | Content |
 |---|---|---|---|
-| `/data` | both | persistent (Kubernetes: NFS PVC `mr-do-player-pvc-data`, subPath `soloist` = `/srv/nfs4/homes/mr/media/soloist`) | `bin/soloist`, `bin/soloist.running` (hard link), `bin/soloist_release_<arch>.tar.gz` (kept for If-Modified-Since), `bin/CHANGELOG.md`, `.device_id`, stored Spotify login, `crashpad/` |
+| `/data` | both | persistent (Kubernetes: NFS PVC `mr-do-player-pvc-data`, subPath `soloist` = `<nfs-path>/soloist`, `<nfs-path>` = `nfs.path` in `mr-do-player/kubernetes/pv.yml`) | `bin/soloist`, `bin/soloist.running` (hard link), `bin/soloist_release_<arch>.tar.gz` (kept for If-Modified-Since), `bin/CHANGELOG.md`, `.device_id`, stored Spotify login, `crashpad/` |
 | `/cache` | runtime | temporary (emptyDir 512 Mi) | Soloist audio cache (`SOLOIST_CACHE_SIZE_MB`) |
 | `/run/soloist` | runtime | temporary, memory (emptyDir 16 Mi) | `home/`, `tmp/`, `xdg/` (`pulse-native`, rendered `default.pa`) |
 | `/tmp/music` | runtime | shared with snapserver (emptyDir) | `spotifyfifo` (named pipe, created by `init-fifo`) |
@@ -232,7 +232,19 @@ the unique tags (both images with the same `<tree>`).
 
 Build context is the **repository root** (`docker build -f mr-do-soloist/Dockerfile --target <target> .`).
 Platforms built by CI: `linux/amd64`, `linux/arm64`. The CI caches the builder stage (GitHub Actions cache,
-scope `soloist`).
+scope `soloist`). The workflow needs the GitHub Actions secrets `DOCKER_USERNAME` (also the namespace of the
+pushed images) and `DOCKER_PASSWORD`.
+
+Optional environment variables of `build-pulseaudio.sh` (builder stage or a local build):
+
+| Variable | Default | Description |
+|---|---|---|
+| `STAGE` | `/tmp/pa-stage` | Install staging directory |
+| `BUILD_DIR` | `/tmp/pa-build` | Build directory |
+| `JOBS` | `nproc` | Parallel build jobs |
+| `EXTRA_LIB_DIRS` | – | Colon-separated library directories searched when resolving dependencies |
+| `SYSROOT` | – | Prefix stripped from those library paths in the output directory |
+| `PKG_CONFIG_PATH`, `LDFLAGS` | – | Extended with the staged libsndfile, not replaced |
 
 ## Build and test
 

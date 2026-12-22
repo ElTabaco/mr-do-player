@@ -27,7 +27,7 @@ spec:
         cputype: amd64
       # hostNetwork MUST stay: Soloist (Spotify Connect) and UPnP/DLNA
       # discover peers via mDNS multicast (5353/UDP) and SSDP (1900/UDP).
-      # MetalLB L2 DNATs unicast to the LB IP (192.168.0.20) but cannot
+      # MetalLB L2 DNATs unicast to the LB IP (service.yml) but cannot
       # forward multicast. With hostNetwork the pod binds directly on the
       # node's LAN interface, so Spotify phones/clients can find it.
       hostNetwork: true
@@ -278,7 +278,7 @@ spec:
             capabilities:
               drop: ["ALL"]
           volumeMounts:
-            # Requires /srv/nfs4/homes/mr/media/snapserver/ to exist on NFS
+            # Requires the directory snapserver/ to exist below the NFS path of pv.yml
             - name: player-data
               mountPath: /home/snapserver/.config/snapserver
               subPath: snapserver

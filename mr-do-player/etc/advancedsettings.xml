@@ -15,7 +15,7 @@
     </musicdatabase>
     <pathsubstitution>
       <substitute>
-        <from>smb://192.168.20.3/pool/</from>
+        <from>smb://192.0.2.10/pool/</from>
         <to>/pool/</to>
       </substitute>
     </pathsubstitution> -->
