@@ -122,17 +122,27 @@ docker compose (`docker/docker-compose.yml`): set `SOLOIST_API_KEY` in `docker/.
 data is kept in `docker/config/soloist/`. Services `mr-do-soloist-fetch` (image `riemerk/mr-do-soloist:latest-fetch`,
 healthy after the first check) → `mr-do-soloist` → `mr-do-snapserver`.
 
-All paths are relative to `docker/`. The config files are in `mr-do-player/etc/`, so copy them once before the
-first start (run in `mr-do-player/`): `mkdir -p docker/etc && cp etc/asound.conf etc/snapserver.conf docker/etc/`.
+All paths are relative to `docker/`. The config files `asound.conf` and `snapserver.conf` are mounted from
+`mr-do-player/etc/`. If you have an edited copy in `docker/etc/`, move your edits to `mr-do-player/etc/`: the copy
+is no longer used.
+
+Before the first start, create the Soloist data directory for uid `1000` (otherwise Docker creates it as root and
+`mr-do-soloist-fetch` cannot write to it), then start. Run both in `mr-do-player/`:
+
+```bash
+mkdir -p docker/config/soloist && sudo chown 1000:1000 docker/config/soloist
+docker compose -f docker/docker-compose.yml up -d
+```
+
 The `mr-do-*` images are in the Docker Hub namespace named in `docker-compose.yml`.
 
 | Service | Image | Environment | Volumes | User |
 |---|---|---|---|---|
 | `init-fifo` | `busybox:1.36` | – | `./tmp/music` → `/tmp/music` | image default (root) |
-| `mr-do-upnp` | `mr-do-upnp-c:latest` | `TZ=Europe/Berlin`, `UPNP_NAME=mrUPnP`, `SAMPLE_RATE=44100`, `RESAMPLE_QUALITY=10` | `./etc/asound.conf` → `/etc/asound.conf`, `./tmp/music/` → `/tmp/music` | image default (`1000:1000`) |
+| `mr-do-upnp` | `mr-do-upnp-c:latest` | `TZ=Europe/Berlin`, `UPNP_NAME=mrUPnP`, `SAMPLE_RATE=44100`, `RESAMPLE_QUALITY=10` | `../etc/asound.conf` → `/etc/asound.conf`, `./tmp/music/` → `/tmp/music` | image default (`1000:1000`) |
 | `mr-do-soloist-fetch` | `mr-do-soloist:latest-fetch` | `TZ=Europe/Berlin`, `SOLOIST_UPDATE_INTERVAL=86400` | `./config/soloist/` → `/data`, tmpfs `/tmp` | `1000:1000` |
 | `mr-do-soloist` | `mr-do-soloist:latest` | `TZ=Europe/Berlin`, `SOLOIST_DEVICE_NAME=mrSpot`, `SAMPLE_RATE=44100`, `SOLOIST_API_KEY` (from `docker/.env`, required) | `./config/soloist/` → `/data`, `./tmp/music/` → `/tmp/music`, tmpfs `/run/soloist`, `/cache` | `1000:1000` |
-| `mr-do-snapserver` | `mr-do-snapserver:latest` | `TZ=Europe/Berlin` | `./etc/snapserver.conf` → `/etc/snapserver.conf`, `./config/snapserver/` → `/root/.config/snapserver/`, `./tmp/music/` → `/tmp/music` | image default (root) |
+| `mr-do-snapserver` | `mr-do-snapserver:latest` | `TZ=Europe/Berlin` | `../etc/snapserver.conf` → `/etc/snapserver.conf`, `./config/snapserver/` → `/root/.config/snapserver/`, `./tmp/music/` → `/tmp/music` | image default (root) |
 
 `./config/soloist/` must be writable by uid `1000`. `mr-do-upnp`, `mr-do-soloist` and `mr-do-snapserver` use
 `network_mode: host`, so the ports are the same as in Kubernetes.

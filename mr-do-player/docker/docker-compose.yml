@@ -9,7 +9,7 @@ services:
             - RESAMPLE_QUALITY=10
         network_mode: host
         volumes:
-        - ./etc/asound.conf:/etc/asound.conf
+        - ../etc/asound.conf:/etc/asound.conf
         - ./tmp/music/:/tmp/music
         depends_on:
             init-fifo:
@@ -84,7 +84,7 @@ services:
         environment:
             - TZ=Europe/Berlin
         volumes:
-            - ./etc/snapserver.conf:/etc/snapserver.conf
+            - ../etc/snapserver.conf:/etc/snapserver.conf
             - ./config/snapserver/:/root/.config/snapserver/
             - ./tmp/music/:/tmp/music
         network_mode: host
