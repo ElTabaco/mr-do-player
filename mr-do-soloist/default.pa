@@ -4,5 +4,7 @@
 #   @RATE@    sample rate written to the FIFO; must match snapserver's sampleformat
 .fail
 load-module module-native-protocol-unix auth-anonymous=1 auth-cookie-enabled=0 socket=@SOCKET@
-load-module module-pipe-sink file=@FIFO@ sink_name=snapfifo format=s16le rate=@RATE@ channels=2 use_system_clock_for_timing=yes
+# use_system_clock_for_timing=no: PulseAudio writes whenever the pipe has room, so snapserver's reads set the
+# pace. With =yes it writes by its own clock: the pipe runs empty (snapserver resyncs) or full (audio is dropped).
+load-module module-pipe-sink file=@FIFO@ sink_name=snapfifo format=s16le rate=@RATE@ channels=2 use_system_clock_for_timing=no
 set-default-sink snapfifo

@@ -128,6 +128,9 @@ files; Spotify streams do not need it.
 2. `pulseaudio` with `default.pa`: native socket `${PULSE_SERVER}` (anonymous, container-local) and
    `module-pipe-sink` `snapfifo` writing `s16le ${SAMPLE_RATE} Hz stereo` into `${FIFO_PATH}`.
    Spotify's 44.1 kHz is resampled (speexdsp) to `SAMPLE_RATE`.
+   `use_system_clock_for_timing=no`: PulseAudio writes whenever the pipe has room, so snapserver's reads set
+   the pace. With `yes` it writes by its own clock: the pipe runs empty (snapserver resyncs) or full (audio
+   is dropped).
 3. `soloist -n ${SOLOIST_DEVICE_NAME} -k <key> -D ${SOLOIST_DATA_DIR} -C ${SOLOIST_CACHE_DIR} -z ${SOLOIST_CACHE_SIZE_MB} -i ${SOLOIST_INITIAL_VOLUME}`.
    The API key is passed only as an argument and never logged.
 4. If one of the two processes exits, the other is stopped and the container exits with that exit
@@ -135,7 +138,9 @@ files; Spotify streams do not need it.
    SIGTERM stops Soloist, then PulseAudio (exit 0).
 
 The FIFO must exist before start (created by the `init-fifo` init container / compose service).
-PulseAudio holds it open for writing the whole time and writes silence when nothing plays.
+PulseAudio holds it open the whole time, but writes only while a client stream is playing: nothing when no
+stream is open or the stream is paused, silence when a playing stream delivers no data. While snapserver does
+not read, the pipe fills up and playback waits; it continues when snapserver reads again.
 
 ## Environment variables
 
