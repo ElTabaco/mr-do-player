@@ -27,6 +27,7 @@ _Note: You need a Spotify premium account._
 
 | Build arg | Default | Source |
 |---|---|---|
+| `ALPINE_VERSION` | `3.24` | Alpine release of all stages; the release of the image in production, with which the patch was tested |
 | `SNAPCAST_COMMIT` | `4fed179e177b251c67326e7b62a25c8d8fb2d1a9` | full commit hash of https://github.com/snapcast/snapcast (branch `develop`, version `0.35.0`). A branch or tag name is not meant here: the patch is made for this commit |
 | `SNAPWEB_VERSION` | `v0.9.3` | release tag of https://github.com/snapcast/snapweb (`snapweb.zip` asset) |
 
@@ -59,7 +60,7 @@ To change the patch or the commit, edit both together; the image tag changes wit
 The Kubernetes deployment uses `imagePullPolicy: IfNotPresent`, so it must reference the
 unique tag; reusing a tag leaves the node on its cached image. `build.sh`, `push.sh` and the
 `Docker Image CI master` workflow all produce the same tag scheme. A rebuild with the same commit and patch
-writes the same tag again.
+(e.g. after a change of `ALPINE_VERSION`) writes the same tag again.
 
 The `Docker Image CI master` workflow runs for changes in `mr-do-snapserver/` or in its own file:
 
@@ -71,7 +72,7 @@ The `Docker Image CI master` workflow runs for changes in `mr-do-snapserver/` or
 ### Build manual:
 
 ```console
-docker build -t example/mr-do-snapserver --platform linux/arm64 --build-arg SNAPCAST_COMMIT=4fed179e177b251c67326e7b62a25c8d8fb2d1a9 --build-arg SNAPWEB_VERSION=v0.9.3 .
+docker build -t example/mr-do-snapserver --platform linux/arm64 --build-arg ALPINE_VERSION=3.24 --build-arg SNAPCAST_COMMIT=4fed179e177b251c67326e7b62a25c8d8fb2d1a9 --build-arg SNAPWEB_VERSION=v0.9.3 .
 ```
 
 ### Script and CI variables
@@ -83,7 +84,7 @@ docker build -t example/mr-do-snapserver --platform linux/arm64 --build-arg SNAP
 | `DOCKER_USERNAME`, `DOCKER_PASSWORD` | `push.sh` | – (optional) | Docker Hub login; without them `push.sh` uses an earlier `docker login` |
 | `DOCKER_USERNAME`, `DOCKER_PASSWORD` | CI workflow | – (required, not used on pull requests) | GitHub Actions secrets; `DOCKER_USERNAME` is also the namespace of the pushed image |
 
-Base image: `alpine:latest` (all stages). Build context: this folder (`mr-do-snapserver/`). Platforms built by CI: `linux/amd64`, `linux/arm64`.
+Base image: `alpine:3.24` (all stages, `ALPINE_VERSION`). Build context: this folder (`mr-do-snapserver/`). Platforms built by CI: `linux/amd64`, `linux/arm64`.
 
 ## Configuration:
 * See docker compose file

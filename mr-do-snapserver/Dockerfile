@@ -1,9 +1,12 @@
 # syntax=docker/dockerfile:1
 
+# Same Alpine release as the image in production and as the patch test, not `latest`
+ARG ALPINE_VERSION=3.24
+
 # ============================================================
 # Stage 1: build snapserver
 # ============================================================
-FROM alpine:latest AS snapserver
+FROM alpine:${ALPINE_VERSION} AS snapserver
 # Full commit hash, not a branch: `develop` moves, and the patch below is made for this commit
 ARG SNAPCAST_COMMIT=4fed179e177b251c67326e7b62a25c8d8fb2d1a9
 
@@ -44,7 +47,7 @@ RUN git init -q snapcast && \
 # ============================================================
 # Stage 2: fetch snapweb UI
 # ============================================================
-FROM alpine:latest AS snapweb
+FROM alpine:${ALPINE_VERSION} AS snapweb
 ARG SNAPWEB_VERSION=v0.9.3
 
 RUN apk add --no-cache wget unzip && \
@@ -55,7 +58,7 @@ RUN apk add --no-cache wget unzip && \
 # ============================================================
 # Stage 3: final runtime image
 # ============================================================
-FROM alpine:latest AS mr-do-snapserver
+FROM alpine:${ALPINE_VERSION} AS mr-do-snapserver
 LABEL maintainer="riemerk"
 
 RUN apk add --no-cache \
