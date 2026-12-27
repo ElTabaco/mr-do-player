@@ -8,7 +8,7 @@ if [[ -n "${DOCKER_USERNAME:-}" && -n "${DOCKER_PASSWORD:-}" ]]; then
     echo "${DOCKER_PASSWORD}" | docker login -u "${DOCKER_USERNAME}" --password-stdin
 fi
 
-# Unique tag: <snapserver version>-<snapcast commit>, e.g. 0.35.0-4fed179
+# Unique tag: <snapserver version>-<snapcast commit>-p<patch hash>, e.g. 0.35.0-4fed179-p738cc127
 # (the deployment uses imagePullPolicy IfNotPresent, so every rebuild needs a new tag)
 SNAP_VER=$(docker run --rm "${IMAGE}:latest" snapserver -v 2>/dev/null | awk 'NR==1 {print $2}' | sed 's/^v//' || echo "dev")
 SNAP_COMMIT=$(docker run --rm --entrypoint cat "${IMAGE}:latest" /usr/share/snapserver/snapcast-commit 2>/dev/null || echo "dev")

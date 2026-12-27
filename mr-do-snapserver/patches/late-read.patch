@@ -1,0 +1,80 @@
+--- a/server/streamreader/asio_stream.hpp
++++ b/server/streamreader/asio_stream.hpp
+@@ -37,6 +37,9 @@
+ 
+ using namespace std::chrono_literals;
+ 
++/// A read that is late by up to this time is caught up from the pipe instead of resyncing (same value as in alsa_stream.cpp)
++static constexpr auto kResyncTolerance = 50ms;
++
+ /// Boost asio based stream class interface
+ template <typename ReadStream>
+ class AsioStream : public PcmStream
+@@ -269,6 +272,13 @@
+             });
+             return;
+         }
++        // Read is a little late: keep the timestamps and read on without waiting until the lost time is caught up
++        else if (currentTick - nextTick_ <= kResyncTolerance)
++        {
++            LOG(INFO, "AsioStream") << "Late read (" << getName() << "): " << std::chrono::duration_cast<std::chrono::microseconds>(currentTick - nextTick_).count() / 1000.
++                                    << " ms, catching up\n";
++            do_read();
++        }
+         // Read took longer, wait for the buffer to fill up
+         else
+         {
+--- a/server/streamreader/meta_stream.cpp
++++ b/server/streamreader/meta_stream.cpp
+@@ -31,7 +31,7 @@
+ {
+ 
+ static constexpr auto LOG_TAG = "MetaStream";
+-// static constexpr auto kResyncTolerance = 50ms;
++static constexpr auto kResyncTolerance = 50ms;
+ 
+ 
+ MetaStream::MetaStream(PcmStream::Listener* pcmListener, const std::vector<std::shared_ptr<PcmStream>>& streams, boost::asio::io_context& ioc,
+@@ -112,6 +112,7 @@
+         LOG(INFO, LOG_TAG) << "Stream: " << name_ << ", switching active stream: " << (active_stream_ ? active_stream_->getName() : "<null>") << " => "
+                            << new_stream->getName() << "\n";
+         active_stream_ = new_stream;
++        first_read_ = true; // the new stream has its own read schedule
+         setProperties(active_stream_->getProperties());
+         resampler_ = make_unique<Resampler>(active_stream_->getSampleFormat(), sampleFormat_);
+     };
+@@ -161,19 +162,11 @@
+     auto currentTick = std::chrono::steady_clock::now();
+     auto next_read = next_tick_ - currentTick;
+ 
+-    // Read took longer, wait for the buffer to fill up
+-    if (next_read < 0ms)
++    // Read took much longer, wait for the buffer to fill up. The source stream catches up a smaller delay
++    if (next_read < -kResyncTolerance)
+     {
+-        // if (next_read >= -kResyncTolerance)
+-        // {
+-        //     LOG(INFO, LOG_TAG) << "next read < 0 (" << getName() << "): " << std::chrono::duration_cast<std::chrono::microseconds>(next_read).count() / 1000.
+-        //                        << " ms\n";
+-        // }
+-        // else
+-        // {
+         resync(-next_read);
+         first_read_ = true;
+-        // }
+     }
+ 
+     if (resampler_ && resampler_->resamplingNeeded())
+@@ -200,9 +193,11 @@
+ void MetaStream::onResync(const PcmStream* pcmStream, double ms)
+ {
+     LOG(DEBUG, LOG_TAG) << "onResync: " << pcmStream->getName() << ", duration: " << ms << " ms\n";
+-    // std::lock_guard<std::recursive_mutex> lock(mutex_);
++    std::lock_guard<std::recursive_mutex> lock(active_mutex_);
+     if (pcmStream != active_stream_.get())
+         return;
++    // The source restarts its timestamps with the next chunk: do the same, or the two stay apart after a delay close to the tolerance
++    first_read_ = true;
+     resync(std::chrono::nanoseconds(static_cast<int64_t>(ms * 1000000)));
+ }
+ 
