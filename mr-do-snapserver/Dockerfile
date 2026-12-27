@@ -4,7 +4,8 @@
 # Stage 1: build snapserver
 # ============================================================
 FROM alpine:latest AS snapserver
-ARG SNAPCAST_VERSION=develop
+# Full commit hash, not a branch: `develop` moves, and the patch below is made for this commit
+ARG SNAPCAST_COMMIT=4fed179e177b251c67326e7b62a25c8d8fb2d1a9
 
 RUN apk add --no-cache \
         alsa-lib-dev \
@@ -23,10 +24,16 @@ RUN apk add --no-cache \
         libstdc++ \
         openssl-dev
 
-RUN git clone --recursive --depth 1 --branch ${SNAPCAST_VERSION} \
-        https://github.com/snapcast/snapcast.git && \
+COPY patches/late-read.patch /late-read.patch
+
+# `git apply` stops the build when the patch does not fit. The patch hash goes into the image tag,
+# so a patched image never gets the tag of an unpatched one (0.35.0-4fed179).
+RUN git init -q snapcast && \
     cd snapcast && \
-    git rev-parse --short=7 HEAD > /snapcast-commit && \
+    git fetch -q --depth 1 https://github.com/snapcast/snapcast.git "${SNAPCAST_COMMIT}" && \
+    git checkout -q FETCH_HEAD && \
+    git apply --verbose /late-read.patch && \
+    echo "$(git rev-parse --short=7 HEAD)-p$(sha256sum /late-read.patch | cut -c1-8)" > /snapcast-commit && \
     cmake -S . -B build \
         -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
         -DBUILD_WITH_PULSE=OFF \
